@@ -1,0 +1,27 @@
+internal/jenkins/jobs_test.go
+  9d346ba6f1bcf642 7,143-213
+internal/jenkins/jobs.go
+  9d346ba6f1bcf642 44-46,48-58,65-67,69,96,110-118,120-127,131,135
+jendral-jenkins-admiral-implementation-plan.md
+  9d346ba6f1bcf642 679-680
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.1.23",
+  "base_commit_sha": "6c9b49b4a7dfbb34b952a6c0bdc06070f427d65b",
+  "prompts": {
+    "9d346ba6f1bcf642": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "28cd8c8d-25ff-407d-9d2a-6857bbc9ef3d",
+        "model": "claude-sonnet-5"
+      },
+      "human_author": "Yunaz Ramadhan <yunaz.ramadhan@gdn-commerce.com>",
+      "messages": [],
+      "total_additions": 114,
+      "total_deletions": 16,
+      "accepted_lines": 114,
+      "overriden_lines": 0
+    }
+  }
+}
