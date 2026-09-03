@@ -1,0 +1,23 @@
+.claude/settings.json
+  9d346ba6f1bcf642 1-18
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.1.23",
+  "base_commit_sha": "515b03790789995138ae041467869a1af3187665",
+  "prompts": {
+    "9d346ba6f1bcf642": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "28cd8c8d-25ff-407d-9d2a-6857bbc9ef3d",
+        "model": "claude-sonnet-5"
+      },
+      "human_author": "Yunaz Ramadhan <yunaz.ramadhan@gdn-commerce.com>",
+      "messages": [],
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 18,
+      "overriden_lines": 0
+    }
+  }
+}
