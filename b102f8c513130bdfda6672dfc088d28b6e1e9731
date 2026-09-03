@@ -1,0 +1,35 @@
+internal/app/app.go
+  9d346ba6f1bcf642 75,90
+internal/domain/models.go
+  9d346ba6f1bcf642 300
+cmd/jendral/commands.go
+  9d346ba6f1bcf642 58,437-438,453-457
+internal/jenkins/jobs_test.go
+  9d346ba6f1bcf642 104-127
+internal/mcp/server.go
+  9d346ba6f1bcf642 25-30,141
+cmd/jendral/query_test.go
+  9d346ba6f1bcf642 167-191
+internal/jenkins/jobs.go
+  9d346ba6f1bcf642 135-138,152-163,168,183,271-278
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.1.23",
+  "base_commit_sha": "b102f8c513130bdfda6672dfc088d28b6e1e9731",
+  "prompts": {
+    "9d346ba6f1bcf642": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "28cd8c8d-25ff-407d-9d2a-6857bbc9ef3d",
+        "model": "claude-sonnet-5"
+      },
+      "human_author": "Yunaz Ramadhan <yunaz.ramadhan@gdn-commerce.com>",
+      "messages": [],
+      "total_additions": 95,
+      "total_deletions": 12,
+      "accepted_lines": 95,
+      "overriden_lines": 0
+    }
+  }
+}
