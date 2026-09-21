@@ -1,0 +1,43 @@
+internal/jenkins/builds.go
+  99c436d11d726431 32-38,40
+internal/jenkins/jobs_test.go
+  99c436d11d726431 49-97
+cmd/jendral/query_test.go
+  99c436d11d726431 47-70
+internal/report/projection.go
+  99c436d11d726431 1-151
+internal/report/projection_test.go
+  99c436d11d726431 1-54
+internal/domain/models.go
+  99c436d11d726431 206-210,230,249,253
+internal/jenkins/jobs.go
+  99c436d11d726431 16-21,34,40,89,307,319,321,325,329,341-342,359-361,368
+internal/mcp/server.go
+  99c436d11d726431 15,48-52,65,71-74,167,169-173,181-185,187,189-193
+README.md
+  99c436d11d726431 69-100,105-173,192
+internal/mcp/server_test.go
+  99c436d11d726431 42-55
+cmd/jendral/commands.go
+  99c436d11d726431 58,99-105,442,455-457,481-485,508,526-528,539-543,549-553
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.1.23",
+  "base_commit_sha": "a207d37573af3757accce465eb0dc3b612e056d0",
+  "prompts": {
+    "99c436d11d726431": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a0c31b-97bb-7933-8a95-eecc7483756a",
+        "model": "gpt-5.6-terra"
+      },
+      "human_author": "Yunaz Ramadhan <yunaz.ramadhan@gdn-commerce.com>",
+      "messages": [],
+      "total_additions": 491,
+      "total_deletions": 31,
+      "accepted_lines": 491,
+      "overriden_lines": 0
+    }
+  }
+}
