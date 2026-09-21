@@ -1,0 +1,27 @@
+internal/jenkins/jobs_test.go
+  7cad646279d3977c 263-316
+internal/e2e/live_test.go
+  7cad646279d3977c 94-99,115-124
+internal/jenkins/jobs.go
+  7cad646279d3977c 60-64,129,153
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.1.23",
+  "base_commit_sha": "82b9d98428fc3c6fa8896449f8c4a9946cda8e6f",
+  "prompts": {
+    "7cad646279d3977c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a0c34d-8ad8-7bc2-ae61-3ce8e34f5619",
+        "model": "gpt-5.6-terra"
+      },
+      "human_author": "Yunaz Ramadhan <yunaz.ramadhan@gdn-commerce.com>",
+      "messages": [],
+      "total_additions": 79,
+      "total_deletions": 2,
+      "accepted_lines": 79,
+      "overriden_lines": 0
+    }
+  }
+}
