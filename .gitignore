@@ -1,0 +1,37 @@
+# OS metadata
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# Go build and test artifacts
+/jendral
+*.exe
+*.test
+*.out
+coverage.out
+coverage.html
+
+# Local Jendral state and agent artifacts
+.jendral.toml
+.punakawan/
+.worktrees/
+.claude/
+.pi/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*implementation-plan*
+/plans/
+/plan.md
+/PLAN.md
+
+# Editor state
+.idea/
+.vscode/
+*.swp
+*~

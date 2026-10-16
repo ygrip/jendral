@@ -1,0 +1,4 @@
+cloudbees-folder
+workflow-aggregator
+github-branch-source
+matrix-auth

@@ -1,0 +1,12 @@
+services:
+  jenkins:
+    build: .
+    ports:
+      - "18080:8080"
+    environment:
+      JAVA_OPTS: "-Djenkins.install.runSetupWizard=false"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/login"]
+      interval: 5s
+      timeout: 3s
+      retries: 60
