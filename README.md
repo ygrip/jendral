@@ -8,42 +8,38 @@ Jendral is a local Go CLI and MCP server for Jenkins. It manages configured Jenk
 
 ## Requirements
 
-- Go 1.25+ to build from source.
+- Go 1.25+ only when building from source; release binaries require no Go installation.
 - Jenkins URL, username, and API token.
 - Jenkins permissions needed for requested operations. Read-only commands need `Item.READ`; build and scan commands also need `Item.BUILD`.
 
 ## Install
 
-Clone the repository before running an installer or building from source:
+### macOS and Linux
 
 ```bash
-git clone https://github.com/ygrip/jendral.git
-cd jendral
+curl -fsSLo install.sh https://raw.githubusercontent.com/ygrip/jendral/main/scripts/install.sh
+bash install.sh
 ```
-
-### macOS
-
-```bash
-./scripts/install-macos.sh
-```
-
-Installs `jendral` into `$HOME/.local/bin` by default. Set `JENDRAL_INSTALL_BIN` to choose another directory. The installer adds that directory to the shell startup file when needed.
 
 ### Windows
 
 ```powershell
-.\scripts\install-windows.ps1
+Invoke-WebRequest https://raw.githubusercontent.com/ygrip/jendral/main/scripts/install-windows.ps1 -OutFile install-windows.ps1
+.\install-windows.ps1
 ```
 
-Installs `jendral.exe` into Go's bin directory, adds it to the user `PATH`, and optionally adds it to the PowerShell profile. Use `-NoProfileUpdate` to skip profile changes.
+Both installers fetch and verify a standalone release binary (amd64/arm64), with a guided install directory, optional PATH, skill and MCP setup. They do not require Go, git, or a cloned repository. For automation, pin a release with `--version vX.Y.Z --yes` on Linux/macOS or `-Version vX.Y.Z -Yes` on Windows, replacing vX.Y.Z with an actual release. Optional integrations are opt-in. Run `jendral skill install` and `jendral mcp install --client auto` later if desired.
 
-Both installers also run `jendral skill install`, which writes the embedded Jendral agent skill (`SKILL.md` plus lazy `references/`) to `~/.agents/skills/jendral` for Pi/Codex and `~/.claude/skills/jendral` for Claude, only for harnesses (`pi`, `codex`, `claude`) found on `PATH`. A failure prints a warning and does not fail the install. Run `jendral skill install` to refresh or `jendral skill uninstall` to remove it; files you own are never overwritten or deleted.
-
-### Build manually
+### Build from source
 
 ```bash
+git clone https://github.com/ygrip/jendral.git
+cd jendral
+go test ./...
 go install ./cmd/jendral
 ```
+
+The binary is installed in Go's configured bin directory; add it to PATH. The installer flags, upgrade/uninstall, checksums, supported platforms and tag-based publishing are described in [the installation guide](docs/install.md).
 
 ## Configure Jenkins
 
