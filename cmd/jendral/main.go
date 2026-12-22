@@ -23,6 +23,11 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 		return 2
 	}
 	switch args[0] {
+	case "_wait-worker":
+		if len(args) != 2 {
+			return 2
+		}
+		return runWaitWorker(ctx, args[1], stderr)
 	case "version":
 		fmt.Fprintln(stdout, Version)
 		return 0
@@ -57,5 +62,5 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 }
 
 func usage(out io.Writer) {
-	fmt.Fprint(out, "Usage: jendral <command> [options]\n\nCommands:\n  version\n  doctor [--org NAME] [--json]\n  org <setup|show|list|default|edit|remove|test|bind|unbind|current>\n  config <path|show|validate|reload>\n  job <list|search|get|parameters>\n  build <list|get|log|artifact|start|stop>\n  scan <organization|repository> [log]\n  mcp <install>\n  skill <install|uninstall>\n")
+	fmt.Fprint(out, "Usage: jendral <command> [options]\n\nCommands:\n  version\n  doctor [--org NAME] [--json]\n  org <setup|show|list|default|edit|remove|test|bind|unbind|current>\n  config <path|show|validate|reload>\n  job <list|search|get|parameters>\n  build <list|get|log|artifact|start|stop|wait|wait-status|wait-result|wait-list|wait-cancel|wait-resume>\n  scan <organization|repository> [log]\n  mcp <install>\n  skill <install|uninstall>\n")
 }

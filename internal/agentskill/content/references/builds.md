@@ -29,7 +29,10 @@ The PR job does not exist until Jenkins scans the repository:
 `build_list {job, org, status: ["failure"], limit: 5, fields}` returns the newest builds first; `status` values: `queued`, `running`, `success`, `failure`, `unstable`, `aborted`, `not_built`, `unknown`. Page with `cursor`. `build_get {build, org, fields}` gives one build.
 
 ## Wait for a result
-`build_wait {build, org, timeoutSeconds}` blocks server-side (default 300, max 1800) and returns the build detail with `reason` (`build_finished`, `stage_finished`, `timeout`), `timedOut` and `waitedSeconds`.
+`build_wait {build, org, poll, timeoutSeconds}` schedules a detached task (default 5s poll, 300s timeout, max 1800s). The receipt ID is used to retrieve the durable terminal result.
 - Add `stageId` to stop at one stage (get ids from `build_stage_list`). `STAGE_STATUS_UNAVAILABLE` means stage status is not available for the build; wait without `stageId`.
-- On `timedOut: true`, the build is still running: call `build_wait` again, never `sleep`.
+- A timeout means the monitor ran out of time, not that the build finished; schedule a new wait deliberately when needed. Never loop sleep.
 - When finished, read `status`/`result`. If it failed, continue in [failures](failures.md).
+
+### Detached build wait
+Use `build_wait` with `build` (canonical exact build), optional `stageId`, `poll: "5s"` and `timeoutSeconds`; it returns a durable task ID immediately. Continue other work. Use `build_wait_status` / `build_wait_result` with `id` to reconcile after reconnect; `build_wait_cancel` stops polling only. If the harness operator configured a completion hook, a terminal receipt is delivered automatically; otherwise the durable inbox is the source of truth and a generic stdio MCP client cannot be woken automatically. Never infer build success from scheduling success or from a stage with unknown state. Keep explicit `sync: true` only for legacy blocking behavior.

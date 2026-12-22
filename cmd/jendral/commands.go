@@ -55,7 +55,7 @@ func isNoServerRunning(err error) bool {
 	return errors.Is(err, syscall.ENOENT) || errors.Is(err, syscall.ECONNREFUSED)
 }
 func reformat(args []string) []string {
-	takesValue := map[string]bool{"--url": true, "--username": true, "--token-env": true, "--token-keychain": true, "--token": true, "--org": true, "--limit": true, "--cursor": true, "--status": true, "--type": true, "--offset": true, "--limit-bytes": true, "--tail": true, "--output": true, "--fields": true, "-p": true, "--param": true}
+	takesValue := map[string]bool{"--url": true, "--username": true, "--token-env": true, "--token-keychain": true, "--token": true, "--org": true, "--limit": true, "--cursor": true, "--status": true, "--type": true, "--offset": true, "--limit-bytes": true, "--tail": true, "--output": true, "--fields": true, "--poll": true, "--stage": true, "--timeout": true, "-p": true, "--param": true}
 	flags, pos := []string{}, []string{}
 	for i := 0; i < len(args); i++ {
 		value := args[i]
@@ -496,6 +496,9 @@ func jobCommand(ctx context.Context, args []string, stdout, stderr io.Writer) in
 func buildCommand(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
 		return 2
+	}
+	if strings.HasPrefix(args[0], "wait") {
+		return waitCommand(args, stdout, stderr)
 	}
 	set, err := parse("build", args[1:], stderr)
 	if err != nil {

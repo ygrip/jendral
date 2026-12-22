@@ -106,6 +106,9 @@ jendral build artifact list <job>#<number> [--org NAME] [--json]
 jendral build artifact get <job>#<number> <artifact-path> [--org NAME] [--output FILE] [--json]
 jendral build start <job> [--org NAME] [--param NAME=VALUE|-p NAME=VALUE] [--defaults] [--json]
 jendral build stop <job>#<number> [--org NAME] [--json]
+jendral build wait <job>#<number> [--org NAME] [--stage ID] [--poll 5s] [--timeout 300] [--json]
+jendral build wait-status|wait-result|wait-cancel|wait-resume <task-id> [--json]
+jendral build wait-list [--json]
 
 jendral scan organization <job> [--org NAME] [--json]
 jendral scan organization log <job> [--limit-bytes N] [--org NAME] [--json]
@@ -195,8 +198,8 @@ jendral mcp install --client auto
 
 The installers run this registration automatically for detected Codex and Claude clients. Registered clients launch `jendral mcp` on demand and restart it for later connections. Run `jendral mcp` directly only when configuring another stdio MCP client manually.
 
-MCP exposes organization, job, build, artifact, computed-folder scan, and read-only `build_wait` tools. Mutation tools include accurate MCP safety annotations; scan log tools are read-only.
-Pass `org` when no default organization or repository binding applies; use `org_list` to discover configured organizations. Job selectors accept Jenkins job URLs, and build selectors accept `path#N` or full Jenkins build URLs. Use `build_wait` for build or stage completion instead of sleep-polling.
+MCP exposes organization, job, build, artifact, computed-folder scan, and detached build-wait tools. Scheduling/cancelling a wait changes local task state but does not mutate Jenkins. Scan log tools are read-only.
+Pass `org` when no default organization or repository binding applies; use `org_list` to discover configured organizations. Job selectors accept Jenkins job URLs, and build selectors accept `path#N` or full Jenkins build URLs. Use `build_wait` to schedule detached build or stage polling instead of sleep-polling. The tool returns immediately. See [async wait](docs/async-wait.md).
 
 `job_get`, `build_get`, and `build_list` accept `fields: ["..."]` with the same field names and projection rules as CLI `--fields`.
 
