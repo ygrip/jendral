@@ -32,3 +32,6 @@ Use the Jendral MCP tools for Jenkins jobs, builds, artifacts, scans and logs. U
 - Org mapping, `ORG_REQUIRED`, CLI setup: [orgs and setup](references/orgs-setup.md). Read when org is unknown or an org error occurs.
 
 Read only the reference needed for the current decision; references stay unloaded until needed.
+
+### Detached build wait
+Use `build_wait` with `build` (canonical exact build), optional `stageId`, `poll: "5s"` and `timeoutSeconds`; it returns a durable task ID immediately. Continue other work. Use `build_wait_status` / `build_wait_result` with `id` to reconcile after reconnect; `build_wait_cancel` stops polling only. If the harness operator configured a completion hook, a terminal receipt is delivered automatically; otherwise the durable inbox is the source of truth and a generic stdio MCP client cannot be woken automatically. Never infer build success from scheduling success or from a stage with unknown state. Keep explicit `sync: true` only for legacy blocking behavior.
