@@ -230,3 +230,7 @@ export JENDRAL_E2E_TOKEN="$(docker-compose -f test/e2e/compose.yaml exec -T jenk
 JENDRAL_E2E=1 JENDRAL_E2E_URL=http://127.0.0.1:18080 JENDRAL_E2E_USERNAME=jendral go test -tags=e2e ./internal/e2e -v
 docker-compose -f test/e2e/compose.yaml down -v
 ```
+
+## License
+
+[Apache License 2.0](LICENSE). See [licensing scope and notices](LICENSING.md) and [branding](TRADEMARKS.md).
