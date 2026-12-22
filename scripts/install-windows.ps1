@@ -66,7 +66,8 @@ try {
     if (-not $NoProfileUpdate -and (Confirm-Option 'Add install directory to user PATH permanently?' $UpdatePath)) {
         $userPath = [Environment]::GetEnvironmentVariable('Path','User')
         if (($userPath -split ';') -notcontains $BinDir) {
-            [Environment]::SetEnvironmentVariable('Path', "$BinDir;$userPath", 'User')
+            $newPath = if ([string]::IsNullOrWhiteSpace($userPath)) { $BinDir } else { "$BinDir;$userPath" }
+            [Environment]::SetEnvironmentVariable('Path', $newPath, 'User')
         }
     }
     if (Confirm-Option 'Install embedded skill for detected agents?' $InstallSkill) {

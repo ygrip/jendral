@@ -32,6 +32,8 @@ dest="$tmp/install dir"
 bash "$root/scripts/install.sh" --yes --bin-dir "$dest"
 [[ "$("$dest/jendral" version)" == v1.2.3 ]]
 bash "$root/scripts/install.sh" --yes --version v1.2.3 --bin-dir "$dest"
+bash "$root/scripts/install.sh" --yes --version v1.2.3 --bin-dir '~/tilde-bin'
+[[ "$("$HOME/tilde-bin/jendral" version)" == v1.2.3 ]]
 before="$(cat "$dest/jendral")"
 printf '\ncorruption\n' >> "$tmp/release/$asset"
 if bash "$root/scripts/install.sh" --yes --version v1.2.3 --bin-dir "$dest"; then echo "expected checksum failure" >&2; exit 1; fi
