@@ -199,3 +199,92 @@ func TestAuthenticationErrorStopsAndStaysSanitized(t *testing.T) {
 		t.Fatalf("unsafe record %v", e)
 	}
 }
+
+func TestStatusNotFoundReturnsStructuredCode(t *testing.T) {
+	p := &fakeProvider{}
+	m, _ := fixture(t, p)
+	_, e := m.Status("0123456789abcdef0123456789abcdef")
+	if e == nil || errs.PublicError(e).Code != "WAIT_NOT_FOUND" {
+		t.Fatalf("expected WAIT_NOT_FOUND, got %v", e)
+	}
+}
+
+func TestCoalesceSkipsRedundantLaunchWhenWorkerRunning(t *testing.T) {
+	p := &fakeProvider{running: true}
+	m, s := fixture(t, p)
+	launches := 0
+	m.Launch = func(string) error { launches++; return nil }
+	a, e := m.Start(s, "job#11", "", "", "1s", 10)
+	if e != nil || launches != 1 {
+		t.Fatalf("first start: %+v launches=%d err=%v", a, launches, e)
+	}
+	// Simulate an active worker holding the per-task OS lock.
+	workerLock, e := lock(filepath.Join(m.Dir, a.ID+".lock"))
+	if e != nil || workerLock == nil {
+		t.Fatalf("acquire worker lock: %v", e)
+	}
+	defer workerLock.Close()
+	b, e := m.Start(s, "job#11", "", "", "1s", 10)
+	if e != nil || b.ID != a.ID || launches != 1 {
+		t.Fatalf("coalesce should not relaunch active worker: b=%+v launches=%d err=%v", b, launches, e)
+	}
+}
+
+func TestConcurrentStartWaitsForAdmissionLock(t *testing.T) {
+	p := &fakeProvider{running: true}
+	m, s := fixture(t, p)
+	held, e := lock(filepath.Join(m.Dir, "admission.lock"))
+	if e != nil || held == nil {
+		t.Fatalf("acquire admission lock: %v", e)
+	}
+	go func() {
+		time.Sleep(80 * time.Millisecond)
+		held.Close()
+	}()
+	r, e := m.Start(s, "job#12", "", "", "1s", 10)
+	if e != nil || r.State != "scheduled" {
+		t.Fatalf("expected Start to wait for admission lock, got %+v err=%v", r, e)
+	}
+}
+
+func TestTransientProviderErrorRecovers(t *testing.T) {
+	calls := 0
+	p := &transientProvider{failCount: 1, calls: &calls}
+	dir := t.TempDir()
+	t.Setenv("JENDRAL_WAIT_DIR", filepath.Join(dir, "tasks"))
+	t.Setenv("JENDRAL_WAIT_NOTIFY", "")
+	t.Setenv("JENDRAL_WAIT_TARGET", "")
+	cfg := orgconfig.File{Version: 1, DefaultOrg: "work", Orgs: map[string]orgconfig.Org{"work": {URL: "https://jenkins.example", Username: "user", Token: orgconfig.Token{Type: "plain", Value: "secret-token"}}}}
+	store := configstore.New(cfg, filepath.Join(dir, "config.toml"))
+	s := app.New(store.Load, dir, nil, func(string, orgconfig.Org, string) (provider.Provider, error) { return p, nil })
+	m, e := New()
+	if e != nil {
+		t.Fatal(e)
+	}
+	m.Launch = func(string) error { return nil }
+	r, e := m.Start(s, "job#13", "", "", "1s", 10)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if e = m.Run(context.Background(), r.ID, func() (*app.Service, error) { return s, nil }); e != nil {
+		t.Fatal(e)
+	}
+	got, e := m.Status(r.ID)
+	if e != nil || got.State != "finished" || got.Status != "success" || calls != 2 {
+		t.Fatalf("expected recovery after transient error: %+v calls=%d err=%v", got, calls, e)
+	}
+}
+
+type transientProvider struct {
+	provider.Provider
+	failCount int
+	calls     *int
+}
+
+func (p *transientProvider) GetBuild(_ context.Context, ref domain.BuildRef) (domain.BuildDetail, error) {
+	*p.calls++
+	if *p.calls <= p.failCount {
+		return domain.BuildDetail{}, errs.New(errs.Provider, "UPSTREAM_503", "temporary unavailable")
+	}
+	return domain.BuildDetail{BuildSummary: domain.BuildSummary{Ref: ref, Status: "success", Building: false}}, nil
+}

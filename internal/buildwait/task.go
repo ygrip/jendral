@@ -104,6 +104,9 @@ func (m *Manager) read(id string) (record, error) {
 	}
 	b, e := os.ReadFile(m.path(id))
 	if e != nil {
+		if errors.Is(e, os.ErrNotExist) {
+			return r, errs.New(errs.Input, "WAIT_NOT_FOUND", "wait task not found")
+		}
 		return r, e
 	}
 	e = json.Unmarshal(b, &r)
@@ -111,6 +114,17 @@ func (m *Manager) read(id string) (record, error) {
 		return r, fmt.Errorf("invalid wait task record")
 	}
 	return r, nil
+}
+func (m *Manager) ensureLaunched(id string) error {
+	guard, e := lock(filepath.Join(m.Dir, id+".lock"))
+	if e != nil {
+		return e
+	}
+	if guard == nil {
+		return nil
+	}
+	guard.Close()
+	return m.Launch(id)
 }
 func (m *Manager) write(r record) error {
 	b, e := json.Marshal(r)
@@ -181,7 +195,7 @@ func (m *Manager) Cancel(id string) (Receipt, error) {
 		}
 		f.Close()
 		// A dead worker can be recovered to observe cancellation.
-		if e = m.Launch(id); e != nil {
+		if e = m.ensureLaunched(id); e != nil {
 			return r.Receipt, e
 		}
 	}
@@ -193,7 +207,7 @@ func (m *Manager) Resume(id string) (Receipt, error) {
 		return Receipt{}, e
 	}
 	if r.Finished == nil || r.Delivery == "pending" || r.Delivery == "retryable" {
-		e = m.Launch(id)
+		e = m.ensureLaunched(id)
 	}
 	return r.Receipt, e
 }
@@ -234,12 +248,21 @@ func (m *Manager) Start(s *app.Service, build, org, stage, poll string, timeout 
 		return Receipt{}, errs.InvalidArgument("notification requires trusted absolute JENDRAL_WAIT_NOTIFY and JENDRAL_WAIT_TARGET")
 	}
 	// Serialize admission across CLI and MCP processes. OS releases locks on death.
-	guard, e := lock(filepath.Join(m.Dir, "admission.lock"))
-	if e != nil {
-		return Receipt{}, e
-	}
-	if guard == nil {
-		return Receipt{}, errs.New(errs.Runtime, "WAIT_BUSY", "another task is being scheduled; retry")
+	var guard *os.File
+	lockPath := filepath.Join(m.Dir, "admission.lock")
+	lockDeadline := time.Now().Add(2 * time.Second)
+	for {
+		guard, e = lock(lockPath)
+		if e != nil {
+			return Receipt{}, e
+		}
+		if guard != nil {
+			break
+		}
+		if !time.Now().Before(lockDeadline) {
+			return Receipt{}, errs.New(errs.Runtime, "WAIT_BUSY", "another task is being scheduled; retry")
+		}
+		time.Sleep(20 * time.Millisecond)
 	}
 	defer guard.Close()
 	list, e := m.records()
@@ -252,7 +275,7 @@ func (m *Manager) Start(s *app.Service, build, org, stage, poll string, timeout 
 		if r.Finished == nil && now.Before(r.Deadline) {
 			active++
 			if r.Build == ref.String() && r.StageID == stage && r.Poll == interval.String() && r.ConfigPath == path && r.Fingerprint == fingerprint(cfg) && r.Hook == hook && r.Target == target && r.Deadline.Sub(r.Created) == time.Duration(timeout)*time.Second {
-				if e = m.Launch(r.ID); e != nil {
+				if e = m.ensureLaunched(r.ID); e != nil {
 					return r.Receipt, e
 				}
 				return r.Receipt, nil
@@ -279,6 +302,15 @@ func (m *Manager) Start(s *app.Service, build, org, stage, poll string, timeout 
 		return r.Receipt, e
 	}
 	return r.Receipt, nil
+}
+func derefString(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+func statusChanged(prevStatus domain.BuildStatus, prevStage domain.StageStatus, prevResult string, r record) bool {
+	return r.Status != prevStatus || r.StageStatus != prevStage || derefString(r.Result) != prevResult
 }
 func terminalBuild(status domain.BuildStatus) bool {
 	switch string(status) {
@@ -334,6 +366,7 @@ func (m *Manager) Run(ctx context.Context, id string, load func() (*app.Service,
 	if e = m.write(r); e != nil {
 		return e
 	}
+	prevStatus, prevStageStatus, prevResult := r.Status, r.StageStatus, derefString(r.Result)
 	failures := 0
 	for {
 		if ctx.Err() != nil {
@@ -404,14 +437,14 @@ func (m *Manager) Run(ctx context.Context, id string, load func() (*app.Service,
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		if !time.Now().Before(r.Deadline) {
-			return finish("timeout", "timeout", "")
-		}
 		if code != "" {
 			return finish("error", "stage_unavailable", code)
 		}
 		if reason != "" {
 			return finish("finished", reason, "")
+		}
+		if !time.Now().Before(r.Deadline) {
+			return finish("timeout", "timeout", "")
 		}
 		if e != nil {
 			failures++
@@ -422,8 +455,11 @@ func (m *Manager) Run(ctx context.Context, id string, load func() (*app.Service,
 		} else {
 			failures = 0
 		}
-		if e = m.write(r); e != nil {
-			return e
+		if statusChanged(prevStatus, prevStageStatus, prevResult, r) {
+			if e = m.write(r); e != nil {
+				return e
+			}
+			prevStatus, prevStageStatus, prevResult = r.Status, r.StageStatus, derefString(r.Result)
 		}
 		delay := interval
 		if failures > 0 {

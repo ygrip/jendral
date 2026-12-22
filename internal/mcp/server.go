@@ -463,12 +463,15 @@ func (s *Server) waitCancel(_ context.Context, _ *mcp.CallToolRequest, in WaitTa
 	v, e := m.Cancel(in.ID)
 	return result(v, e)
 }
-func (s *Server) waitResume(_ context.Context, _ *mcp.CallToolRequest, in WaitTaskInput) (*mcp.CallToolResult, Result, error) {
+func (s *Server) waitResume(_ context.Context, req *mcp.CallToolRequest, in WaitTaskInput) (*mcp.CallToolResult, Result, error) {
 	m, e := buildwait.New()
 	if e != nil {
 		return result(nil, e)
 	}
 	v, e := m.Resume(in.ID)
+	if e == nil && req != nil && req.Session != nil && v.Finished == nil {
+		s.watchWaitReceipt(m, req.Session, v)
+	}
 	return result(v, e)
 }
 
@@ -488,7 +491,7 @@ func (s *Server) watchWaitReceipt(m *buildwait.Manager, session *mcp.ServerSessi
 	}
 	go func() {
 		defer s.waitWatches.Delete(key)
-		ctx, cancel := context.WithDeadline(s.waitContext, receipt.Deadline.Add(2*time.Second))
+		ctx, cancel := context.WithDeadline(s.waitContext, receipt.Deadline.Add(5*time.Second))
 		defer cancel()
 		ticker := time.NewTicker(500 * time.Millisecond)
 		defer ticker.Stop()
