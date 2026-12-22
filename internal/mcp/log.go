@@ -6,11 +6,11 @@ import (
 	"errors"
 	"time"
 
+	mcp "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/ygrip/jendral/internal/app"
 	"github.com/ygrip/jendral/internal/domain"
 	"github.com/ygrip/jendral/internal/errs"
 	"github.com/ygrip/jendral/internal/logsnapshot"
-	mcp "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 func run(ctx context.Context, service *app.Service, transport mcp.Transport) (err error) {
@@ -34,7 +34,7 @@ func run(ctx context.Context, service *app.Service, transport mcp.Transport) (er
 		cancel()
 		err = errors.Join(err, manager.Close())
 	}()
-	return registerTools(&Server{Service: service, Snapshots: manager}).Run(ctx, transport)
+	return registerTools(&Server{Service: service, Snapshots: manager, waitContext: ctx}).Run(ctx, transport)
 }
 
 type SnapshotInput struct {
