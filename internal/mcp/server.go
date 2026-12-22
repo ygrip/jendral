@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -20,8 +21,10 @@ import (
 )
 
 type Server struct {
-	Service   *app.Service
-	Snapshots *logsnapshot.Manager
+	Service     *app.Service
+	Snapshots   *logsnapshot.Manager
+	waitContext context.Context
+	waitWatches sync.Map
 }
 type Result struct {
 	Data any `json:"data"`
@@ -431,6 +434,9 @@ func (s *Server) scheduleWait(ctx context.Context, req *mcp.CallToolRequest, in 
 		return result(nil, e)
 	}
 	v, e := m.Start(s.Service, in.Build, in.Org, in.StageID, in.Poll, in.TimeoutSeconds)
+	if e == nil && req != nil && req.Session != nil {
+		s.watchWaitReceipt(m, req.Session, v)
+	}
 	return result(v, e)
 }
 func (s *Server) waitStatus(_ context.Context, _ *mcp.CallToolRequest, in WaitTaskInput) (*mcp.CallToolResult, Result, error) {
@@ -464,4 +470,42 @@ func (s *Server) waitResume(_ context.Context, _ *mcp.CallToolRequest, in WaitTa
 	}
 	v, e := m.Resume(in.ID)
 	return result(v, e)
+}
+
+// Observe only local task state, never issue additional Jenkins requests. MCP logging is
+// best-effort and is sent only to the session that scheduled the task; the durable inbox
+// and configured receiver do not depend on this connection or on logging negotiation.
+func (s *Server) watchWaitReceipt(m *buildwait.Manager, session *mcp.ServerSession, receipt buildwait.Receipt) {
+	if s.waitContext == nil {
+		return
+	}
+	key := struct {
+		session *mcp.ServerSession
+		id      string
+	}{session, receipt.ID}
+	if _, present := s.waitWatches.LoadOrStore(key, struct{}{}); present {
+		return
+	}
+	go func() {
+		defer s.waitWatches.Delete(key)
+		ctx, cancel := context.WithDeadline(s.waitContext, receipt.Deadline.Add(2*time.Second))
+		defer cancel()
+		ticker := time.NewTicker(500 * time.Millisecond)
+		defer ticker.Stop()
+		for {
+			r, err := m.Status(receipt.ID)
+			if err == nil && r.Finished != nil {
+				_ = session.Log(ctx, &mcp.LoggingMessageParams{Level: "info", Logger: "jendral.wait", Data: struct {
+					Event string `json:"event"`
+					buildwait.Receipt
+				}{"jendral.wait.completed", r}})
+				return
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+			}
+		}
+	}()
 }

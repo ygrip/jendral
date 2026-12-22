@@ -2,11 +2,11 @@ import os, tempfile, subprocess, json, threading, time, pathlib, http.server, se
 # Local-only fixture. Usage: python3 test/e2e/async_wait.py /absolute/path/to/jendral
 exe=str(pathlib.Path(sys.argv[1]).resolve())
 with tempfile.TemporaryDirectory(prefix='jendral-wait-proof-') as d:
- p=pathlib.Path(d); counts={}; times={}; lock=threading.Lock(); gate={7:threading.Event(),8:threading.Event()}
+ p=pathlib.Path(d); counts={}; times={}; lock=threading.Lock(); gate={7:threading.Event(),8:threading.Event(),9:threading.Event()}
  class H(http.server.BaseHTTPRequestHandler):
   def do_GET(self):
    path=self.path.split('?')[0]
-   if path not in ['/job/demo/7/api/json','/job/demo/8/api/json']: self.send_error(404);return
+   if path not in ['/job/demo/7/api/json','/job/demo/8/api/json','/job/demo/9/api/json']: self.send_error(404);return
    assert self.headers.get('Authorization')=='Basic dXNlcjpmaXh0dXJlLXNlY3JldA=='
    with lock:
     counts[path]=counts.get(path,0)+1; times.setdefault(path,[]).append(time.monotonic()); n=counts[path]
@@ -61,5 +61,30 @@ with tempfile.TemporaryDirectory(prefix='jendral-wait-proof-') as d:
   proc.stdin.close();proc.wait(timeout=5)
  status=wait_done(receipt['id'],p/'mcp-event.json','work::demo#8');assert len(times['/job/demo/8/api/json'])==2 and times['/job/demo/8/api/json'][1]-times['/job/demo/8/api/json'][0]>=.9,times
  print('MCP returned after %.3fs; worker survived disconnected stdio; exact callback acknowledged'%elapsed,flush=True)
+ # A client which negotiates logging receives the compact receipt on its own active session.
+ sel.close()
+ proc=subprocess.Popen([exe,'mcp'],env=dict(env,JENDRAL_WAIT_NOTIFY='',JENDRAL_WAIT_TARGET=''),stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,bufsize=0)
+ sel=selectors.DefaultSelector();sel.register(proc.stdout,selectors.EVENT_READ);buffer.clear()
+ try:
+  init=rpc({'jsonrpc':'2.0','id':1,'method':'initialize','params':{'protocolVersion':'2025-06-18','capabilities':{},'clientInfo':{'name':'fixture-live','version':'1'}}});assert 'result' in init,init
+  rpc({'jsonrpc':'2.0','method':'notifications/initialized'})
+  level=rpc({'jsonrpc':'2.0','id':2,'method':'logging/setLevel','params':{'level':'info'}});assert 'result' in level,level
+  response=rpc({'jsonrpc':'2.0','id':3,'method':'tools/call','params':{'name':'build_wait','arguments':{'build':'work::demo#9','poll':'5s','timeoutSeconds':15}}})
+  result=response['result'];assert not result.get('isError'),result;data=result.get('structuredContent',{});receipt=data.get('data',data)
+  if 'id' not in receipt: receipt=json.loads(result['content'][0]['text'])['data']
+  assert receipt['state']=='scheduled';gate[9].set()
+  end=time.monotonic()+12
+  while time.monotonic()<end:
+   if b'\n' not in buffer:
+    assert sel.select(timeout=max(0,end-time.monotonic())), 'missing live notification'
+    chunk=os.read(proc.stdout.fileno(),65536);assert chunk,'MCP EOF';buffer.extend(chunk);continue
+   line,_,rest=buffer.partition(b'\n');buffer[:]=rest;msg=json.loads(line)
+   if msg.get('method')=='notifications/message' and msg['params'].get('logger')=='jendral.wait':
+    data=msg['params']['data'];assert data['id']==receipt['id'] and data['build']=='work::demo#9' and data['status']=='success' and data['event']=='jendral.wait.completed',data;break
+  else:raise AssertionError('no terminal logging notification')
+  assert len(times['/job/demo/9/api/json'])==2 and times['/job/demo/9/api/json'][1]-times['/job/demo/9/api/json'][0]>=4.9,times
+  print('Live MCP logging delivered exact terminal receipt; 5s poll interval verified',flush=True)
+ finally:
+  proc.stdin.close();proc.wait(timeout=5);sel.close()
  for f in (p/'wait').glob('*.json'): assert 'fixture-secret' not in f.read_text()
  http.shutdown()

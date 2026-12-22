@@ -19,7 +19,7 @@ A worker survives the CLI or MCP caller exiting. OS file locks prevent concurren
 
 ## Harness completion hook
 
-Generic stdio MCP does not guarantee wake of a detached harness or a disconnected session. The terminal receipt survives in the local inbox. For automatic delivery, configure Jendral's process environment with:
+A connected MCP client that enables logging (`logging/setLevel` at `info` or more verbose) receives a best-effort `notifications/message` from `jendral.wait` containing the compact terminal receipt, on the original scheduling connection. This reads local receipts only, not Jenkins. Clients decide whether to surface that event to their agents. Generic stdio MCP does not guarantee wake of a detached harness or a disconnected session. The terminal receipt survives in the local inbox. For automatic delivery, configure Jendral's process environment with:
 
 - `JENDRAL_WAIT_NOTIFY`: absolute path to a trusted local executable receiver
 - `JENDRAL_WAIT_TARGET`: exact receiving harness session or inbox identifier supplied by the operator
