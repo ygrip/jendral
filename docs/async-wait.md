@@ -26,4 +26,13 @@ Generic stdio MCP does not guarantee wake of a detached harness or a disconnecte
 
 These are operator environment settings, not tool-call fields. The detached worker starts the configured executable directly (no shell expansion) with the target as its only argument and a compact JSON completion event on stdin: `event: "jendral.wait.completed"`, task ID, canonical build, stage and result. The receiver should enqueue the event to that exact harness/session, deduplicate by task ID, and exit zero only after durable acceptance. No Jenkins environment is forwarded to the receiver. Use an executable with absolute dependency paths. Keep the receiver and task storage owner-controlled.
 
-Delivery retries three times with bounded timeout/backoff. Success is durably marked acknowledged; a receiver may receive a duplicate if the worker dies after acceptance but before recording the ACK. If all attempts fail, `delivery: "retryable"` remains in the inbox; wait-resume retries the same ID. Without a hook, delivery is `inbox`. Native wake depends on the chosen receiver/harness, not on MCP transport; no adapter-specific wake is implied. 
+Delivery retries three times with bounded timeout/backoff. Success is durably marked acknowledged; a receiver may receive a duplicate if the worker dies after acceptance but before recording the ACK. If all attempts fail, `delivery: "retryable"` remains in the inbox; wait-resume retries the same ID. Without a hook, delivery is `inbox`. Native wake depends on the chosen receiver/harness, not on MCP transport; no adapter-specific wake is implied.
+
+### Local verification
+
+Use the local fixture (Python 3, no external network/Jenkins credentials), which holds the first Jenkins response until the start command has returned and verifies the exact task result and completion hook after the CLI exits and an MCP stdio connection closes.
+
+```sh
+go build -o /tmp/jendral ./cmd/jendral
+python3 test/e2e/async_wait.py /tmp/jendral
+```

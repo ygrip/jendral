@@ -10,13 +10,13 @@ import (
 	"time"
 	"unicode/utf8"
 
+	mcp "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/ygrip/jendral/internal/app"
-"github.com/ygrip/jendral/internal/buildwait"
+	"github.com/ygrip/jendral/internal/buildwait"
 	"github.com/ygrip/jendral/internal/domain"
 	"github.com/ygrip/jendral/internal/errs"
 	"github.com/ygrip/jendral/internal/logsnapshot"
 	"github.com/ygrip/jendral/internal/report"
-	mcp "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 type Server struct {
@@ -81,8 +81,8 @@ type BuildWaitInput struct {
 	Org            string `json:"org,omitempty"`
 	StageID        string `json:"stageId,omitempty"`
 	TimeoutSeconds int    `json:"timeoutSeconds,omitempty"`
- Poll string `json:"poll,omitempty"`
- Sync bool `json:"sync,omitempty"`
+	Poll           string `json:"poll,omitempty"`
+	Sync           bool   `json:"sync,omitempty"`
 }
 type BuildWaitOutput struct {
 	domain.BuildDetail
@@ -143,11 +143,11 @@ func registerTools(server *Server) *mcp.Server {
 	mcp.AddTool(m, &mcp.Tool{Name: "build_list", Description: "List build history for a job path or Jenkins job URL; pass org to select an organization.", Annotations: read}, server.buildList)
 	mcp.AddTool(m, &mcp.Tool{Name: "build_get", Description: "Get build details for build path#N or a Jenkins build URL; pass org to select an organization.", Annotations: read}, server.buildGet)
 	mcp.AddTool(m, &mcp.Tool{Name: "build_wait", Description: "Schedule a detached wait for an exact build or stage. Returns a task receipt immediately. poll duration defaults 5s; sync=true explicitly uses the legacy blocking call.", Annotations: start}, server.scheduleWait)
- mcp.AddTool(m, &mcp.Tool{Name:"build_wait_status",Description:"Read durable wait receipt/results by ID",Annotations:local},server.waitStatus)
- mcp.AddTool(m, &mcp.Tool{Name:"build_wait_result",Description:"Read durable wait receipt/results by ID",Annotations:local},server.waitStatus)
- mcp.AddTool(m, &mcp.Tool{Name:"build_wait_list",Description:"List local wait task receipts",Annotations:local},server.waitList)
- mcp.AddTool(m, &mcp.Tool{Name:"build_wait_cancel",Description:"Cancel polling only, not the Jenkins build",Annotations:start},server.waitCancel)
- mcp.AddTool(m, &mcp.Tool{Name:"build_wait_resume",Description:"Recover a detached wait or retry notification",Annotations:start},server.waitResume)
+	mcp.AddTool(m, &mcp.Tool{Name: "build_wait_status", Description: "Read durable wait receipt/results by ID", Annotations: local}, server.waitStatus)
+	mcp.AddTool(m, &mcp.Tool{Name: "build_wait_result", Description: "Read durable wait receipt/results by ID", Annotations: local}, server.waitStatus)
+	mcp.AddTool(m, &mcp.Tool{Name: "build_wait_list", Description: "List local wait task receipts", Annotations: local}, server.waitList)
+	mcp.AddTool(m, &mcp.Tool{Name: "build_wait_cancel", Description: "Cancel polling only, not the Jenkins build", Annotations: start}, server.waitCancel)
+	mcp.AddTool(m, &mcp.Tool{Name: "build_wait_resume", Description: "Recover a detached wait or retry notification", Annotations: start}, server.waitResume)
 	mcp.AddTool(m, &mcp.Tool{Name: "build_log", Description: "Read a build log; build accepts path#N or a Jenkins build URL, and org selects an organization.", Annotations: read}, server.log)
 	mcp.AddTool(m, &mcp.Tool{Name: "build_stage_list", Description: "Discover Jenkins build stages in execution order. stageSupport=false means stage discovery is unavailable; use a build-wide snapshot.", Annotations: read}, server.buildStageList)
 	mcp.AddTool(m, &mcp.Tool{Name: "build_log_snapshot", Description: "Cache Jenkins log bytes locally without returning text. Open with build and optional org/stageId. Refresh only with snapshotId and refresh=true; omit build/org/stageId. Snapshots expire after 30 idle minutes or server shutdown. Inspect scopeApplied and fallbackReason before attributing failures to a stage.", Annotations: read}, server.buildLogSnapshot)
@@ -415,12 +415,53 @@ func (s *Server) resource(ctx context.Context, request *mcp.ReadResourceRequest)
 	return &mcp.ReadResourceResult{Contents: []*mcp.ResourceContents{{URI: request.Params.URI, MIMEType: stream.Artifact.MIMEType, Blob: data}}}, nil
 }
 
-type WaitTaskInput struct { ID string `json:"id"` }
-func(s *Server) scheduleWait(ctx context.Context,req *mcp.CallToolRequest,in BuildWaitInput)(*mcp.CallToolResult,Result,error){
- if in.Sync{if in.Poll!=""{return result(nil,errs.InvalidArgument("poll cannot be used with sync"))};return s.buildWait(ctx,req,in)}
- m,e:=buildwait.New();if e!=nil{return result(nil,e)};v,e:=m.Start(s.Service,in.Build,in.Org,in.StageID,in.Poll,in.TimeoutSeconds);return result(v,e)
+type WaitTaskInput struct {
+	ID string `json:"id"`
 }
-func(s *Server) waitStatus(_ context.Context,_ *mcp.CallToolRequest,in WaitTaskInput)(*mcp.CallToolResult,Result,error){m,e:=buildwait.New();if e!=nil{return result(nil,e)};v,e:=m.Status(in.ID);return result(v,e)}
-func(s *Server) waitList(_ context.Context,_ *mcp.CallToolRequest,_ struct{})(*mcp.CallToolResult,Result,error){m,e:=buildwait.New();if e!=nil{return result(nil,e)};v,e:=m.List();return result(v,e)}
-func(s *Server) waitCancel(_ context.Context,_ *mcp.CallToolRequest,in WaitTaskInput)(*mcp.CallToolResult,Result,error){m,e:=buildwait.New();if e!=nil{return result(nil,e)};v,e:=m.Cancel(in.ID);return result(v,e)}
-func(s *Server) waitResume(_ context.Context,_ *mcp.CallToolRequest,in WaitTaskInput)(*mcp.CallToolResult,Result,error){m,e:=buildwait.New();if e!=nil{return result(nil,e)};v,e:=m.Resume(in.ID);return result(v,e)}
+
+func (s *Server) scheduleWait(ctx context.Context, req *mcp.CallToolRequest, in BuildWaitInput) (*mcp.CallToolResult, Result, error) {
+	if in.Sync {
+		if in.Poll != "" {
+			return result(nil, errs.InvalidArgument("poll cannot be used with sync"))
+		}
+		return s.buildWait(ctx, req, in)
+	}
+	m, e := buildwait.New()
+	if e != nil {
+		return result(nil, e)
+	}
+	v, e := m.Start(s.Service, in.Build, in.Org, in.StageID, in.Poll, in.TimeoutSeconds)
+	return result(v, e)
+}
+func (s *Server) waitStatus(_ context.Context, _ *mcp.CallToolRequest, in WaitTaskInput) (*mcp.CallToolResult, Result, error) {
+	m, e := buildwait.New()
+	if e != nil {
+		return result(nil, e)
+	}
+	v, e := m.Status(in.ID)
+	return result(v, e)
+}
+func (s *Server) waitList(_ context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, Result, error) {
+	m, e := buildwait.New()
+	if e != nil {
+		return result(nil, e)
+	}
+	v, e := m.List()
+	return result(v, e)
+}
+func (s *Server) waitCancel(_ context.Context, _ *mcp.CallToolRequest, in WaitTaskInput) (*mcp.CallToolResult, Result, error) {
+	m, e := buildwait.New()
+	if e != nil {
+		return result(nil, e)
+	}
+	v, e := m.Cancel(in.ID)
+	return result(v, e)
+}
+func (s *Server) waitResume(_ context.Context, _ *mcp.CallToolRequest, in WaitTaskInput) (*mcp.CallToolResult, Result, error) {
+	m, e := buildwait.New()
+	if e != nil {
+		return result(nil, e)
+	}
+	v, e := m.Resume(in.ID)
+	return result(v, e)
+}

@@ -497,7 +497,9 @@ func buildCommand(ctx context.Context, args []string, stdout, stderr io.Writer) 
 	if len(args) == 0 {
 		return 2
 	}
-	if strings.HasPrefix(args[0], "wait") { return waitCommand(args, stdout, stderr) }
+	if strings.HasPrefix(args[0], "wait") {
+		return waitCommand(args, stdout, stderr)
+	}
 	set, err := parse("build", args[1:], stderr)
 	if err != nil {
 		return 2

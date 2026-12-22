@@ -5,12 +5,12 @@ import (
 	"strings"
 	"testing"
 
+	mcp "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/ygrip/jendral/internal/app"
 	"github.com/ygrip/jendral/internal/configstore"
 	"github.com/ygrip/jendral/internal/domain"
 	"github.com/ygrip/jendral/internal/orgconfig"
 	"github.com/ygrip/jendral/internal/provider"
-	mcp "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 func TestRegisterTools(t *testing.T) {
@@ -31,7 +31,7 @@ func TestRegisterTools(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(tools.Tools) != 21 {
+	if len(tools.Tools) != 26 {
 		t.Fatalf("tools=%d", len(tools.Tools))
 	}
 	for _, tool := range tools.Tools {
@@ -39,7 +39,7 @@ func TestRegisterTools(t *testing.T) {
 			t.Fatalf("tool %s lacks object schemas", tool.Name)
 		}
 	}
-	for _, name := range []string{"org_list", "org_get", "job_list", "job_search", "job_get", "job_parameters", "build_list", "build_get", "build_log", "artifact_list", "artifact_get", "build_start", "build_stop", "build_wait"} {
+	for _, name := range []string{"org_list", "org_get", "job_list", "job_search", "job_get", "job_parameters", "build_list", "build_get", "build_log", "artifact_list", "artifact_get", "build_start", "build_stop", "build_wait", "build_wait_status", "build_wait_result", "build_wait_list", "build_wait_cancel", "build_wait_resume"} {
 		var description string
 		for _, tool := range tools.Tools {
 			if tool.Name == name {
